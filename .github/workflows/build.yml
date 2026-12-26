@@ -236,6 +236,7 @@ jobs:
   # только для десктопных тестов клиента).
   android:
     name: Android APK — клиент + сервер + приложение
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -407,8 +408,8 @@ jobs:
   # игнорируются API.
   release:
     name: Release на GitHub
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, android]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' && needs.linux.result == 'success'
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -448,7 +449,7 @@ jobs:
             echo "### Установка"
             echo "- **Windows**: \`FOCSQ-Setup.exe\` — установщик (Inno Setup). Альтернатива без установки: распаковать \`focsq-windows-x64.zip\`, запустить \`focsq.exe\` от имени администратора."
             echo "- **Linux**: распаковать \`focsq-linux-x64.tar.gz\`, выполнить \`chmod +x focsq.sh focsq && ./focsq.sh\`."
-            echo "- **Android**: в релиз входят универсальный и ABI-варианты APK (если секреты подписи не заданы, используйте debug-сборку)."
+            echo "- **Android**: режим VK Teams добавлен в десктоп-версию (Windows / Linux); мобильный клиент \`mobile/\` не изменялся, APK в этом релизе не собирается."
           } > notes.md
 
       # gh на ubuntu-runner предустановлен и аутентифицирован через
@@ -459,20 +460,22 @@ jobs:
         run: |
           ls -lh dist/
           gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          ASSETS=(dist/focsq-windows-x64.zip dist/focsq-linux-x64.tar.gz dist/FOCSQ-Setup.exe)
+          shopt -s nullglob
+          APKS=(dist/*.apk)
+          shopt -u nullglob
+          ASSETS+=("${APKS[@]}")
           gh release create "$GITHUB_REF_NAME" \
             --title "FOCSQ $GITHUB_REF_NAME" \
             --notes-file notes.md \
-            dist/focsq-windows-x64.zip \
-            dist/focsq-linux-x64.tar.gz \
-            dist/FOCSQ-Setup.exe \
-            dist/*.apk
+            "${ASSETS[@]}"
 
   # Бета-публикация: на каждый push в beta/workflow_dispatch артефакты
   # заливаются в релиз с тегом dist (--clobber обновляет файлы на месте).
   dist:
     name: Публикация в dist
-    if: github.ref == 'refs/heads/beta' || github.event_name == 'workflow_dispatch'
-    needs: [windows, linux, android]
+    if: always() && (github.ref == 'refs/heads/beta' || github.event_name == 'workflow_dispatch') && needs.windows.result == 'success' && needs.linux.result == 'success'
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -493,8 +496,9 @@ jobs:
             gh release create dist --repo "$GITHUB_REPOSITORY" \
               --title "Beta builds" \
               --notes "Автоматические бета-сборки. Обновляется при каждом push в beta."
-          gh release upload dist --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/focsq-windows-x64.zip \
-            dist/focsq-linux-x64.tar.gz \
-            dist/FOCSQ-Setup.exe \
-            dist/*.apk
+          ASSETS=(dist/focsq-windows-x64.zip dist/focsq-linux-x64.tar.gz dist/FOCSQ-Setup.exe)
+          shopt -s nullglob
+          APKS=(dist/*.apk)
+          shopt -u nullglob
+          ASSETS+=("${APKS[@]}")
+          gh release upload dist --repo "$GITHUB_REPOSITORY" --clobber "${ASSETS[@]}"
