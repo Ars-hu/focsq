@@ -373,6 +373,14 @@ class CoreLineLocalizer {
       '[TUN] Не удалось перекрыть IPv6-утечку ({IPV6_BLOCK_RULE_NAME}): {error}',
       '[TUN] Failed to block IPv6 leak ({0}): {1}',
     ),
+    (
+      '[TUN] IPv6-маршрут {IPV6_GLOBAL_PREFIX} перехвачен в {ADAPTER_NAME} (утечка закрыта)',
+      '[TUN] IPv6 route {0} captured into {1} (leak blocked)',
+    ),
+    (
+      '[TUN] Не удалось добавить IPv6-маршрут {IPV6_GLOBAL_PREFIX} в {ADAPTER_NAME}: {error}',
+      '[TUN] Failed to add IPv6 route {0} into {1}: {2}',
+    ),
     ('[TUN] Адаптер удалён', '[TUN] Adapter removed'),
 
     // --- Воркеры / TURN (worker.rs) ---

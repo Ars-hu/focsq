@@ -1286,27 +1286,36 @@ impl Dispatcher {
                 true
             }
             6 => {
-                if slice.len() < 40 {
-                    return false;
+                // На Windows TUN работает только по IPv4: глобальный IPv6 (2000::/3)
+                // заворачивается в csqtt, чтобы не утекать мимо VPN при выключенном Firewall.
+                #[cfg(windows)]
+                {
+                    false
                 }
-                let payload_len = u16::from_be_bytes([slice[4], slice[5]]) as usize;
-                if payload_len + 40 > slice.len() {
-                    return false;
+                #[cfg(not(windows))]
+                {
+                    if slice.len() < 40 {
+                        return false;
+                    }
+                    let payload_len = u16::from_be_bytes([slice[4], slice[5]]) as usize;
+                    if payload_len + 40 > slice.len() {
+                        return false;
+                    }
+                    let dst = &slice[24..40];
+                    if dst.iter().all(|&b| b == 0) {
+                        return false;
+                    }
+                    if dst[..15].iter().all(|&b| b == 0) && dst[15] == 1 {
+                        return false;
+                    }
+                    if dst[0] == 0xff {
+                        return false;
+                    }
+                    if dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80 {
+                        return false;
+                    }
+                    true
                 }
-                let dst = &slice[24..40];
-                if dst.iter().all(|&b| b == 0) {
-                    return false;
-                }
-                if dst[..15].iter().all(|&b| b == 0) && dst[15] == 1 {
-                    return false;
-                }
-                if dst[0] == 0xff {
-                    return false;
-                }
-                if dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80 {
-                    return false;
-                }
-                true
             }
             _ => false,
         }

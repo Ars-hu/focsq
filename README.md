@@ -1,12 +1,12 @@
 <div align="center">
   <img src="frontend/assets/icon.png" alt="FOCSQ Logo" width="128" height="128">
 
-  # FOCSQ `v2.1.1`
+  # FOCSQ `v2.1.2`
 
   <p><strong>Кроссплатформенный клиент многопоточного QUIC/TURN-туннеля с анонимным режимом VK Teams</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-2.1.1-10B981?style=for-the-badge" alt="Version 2.1.1">
+    <img src="https://img.shields.io/badge/Version-2.1.2-10B981?style=for-the-badge" alt="Version 2.1.2">
     <img src="https://img.shields.io/badge/Core-csqtt--core%202.1.9-F97316?style=for-the-badge&logo=rust&logoColor=white" alt="Core 2.1.9">
     <img src="https://img.shields.io/badge/Flutter-3.44.9-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
     <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows">
@@ -27,6 +27,14 @@
 Форк оригинального **FOCSQ `2.0.0`** (`luminescq/focsq`), дополненный анонимным режимом подключения **VK Teams**, перенесённым из **`qWDTT 1.5.1`** (`SpaceNeuroX/proxy-turn-vk-android`).
 
 Режим работает полностью на стороне клиента: **ничего не нужно деплоить или обновлять на сервере**, не требуются ни аккаунт ВКонтакте, ни ручные ссылки на звонки.
+
+---
+
+## Что нового в `v2.1.2`
+
+- **Перекрытие утечки IPv6 работает даже при выключенном Windows Firewall**: вместо одного правила брандмауэра добавлен маршрут `2000::/3` (`store=active`, `metric=1`, `publish=no`) в адаптер `csqtt` (локальные `::1`, `fe80::/10`, `fc00::/7` и `ff00::/8` не затрагиваются), а IPv6-пакеты отбрасываются локально в ядре на Windows — трафик не утекает мимо туннеля и не нагружает сервер. Маршрут привязан к `csqtt` и исчезает автоматически даже при аварийном завершении.
+- **Мгновенный приоритет IPv4 над IPv6 (`store=active`)**: на время сессии поднимается приоритет `::ffff:0:0/96` (`46` вместо `35`, выше `::/0` = `40`), поэтому браузеры и клиенты сразу используют IPv4 без паузы Happy Eyeballs; при отключении (и перезагрузке) возвращается значение по умолчанию (`35`).
+- Правило Windows Firewall `FOCSQ-Block-IPv6` остаётся дополнительным ускорителем отказа для систем с включённым брандмауэром.
 
 ---
 
@@ -90,7 +98,7 @@
    Скрипт проверит зависимости, выдаст право `cap_net_admin` на обёртку `focsq-tun` и создаст ярлык в меню приложений.
 
 ### Android
-- Режим VK Teams добавлен в десктопный клиент (Windows / Linux); дерево `mobile/` оставлено без изменений и в релизе `v2.1.1` не собирается. Запуск Android-сборки в Actions доступен вручную через `workflow_dispatch`.
+- Режим VK Teams добавлен в десктопный клиент (Windows / Linux); дерево `mobile/` оставлено без изменений и в релизе `v2.1.2` не собирается. Запуск Android-сборки в Actions доступен вручную через `workflow_dispatch`.
 
 ---
 
@@ -139,7 +147,7 @@ focsq/
 │   ├── tun_win.rs            # Драйвер Wintun, IP Helper API, NRPT (Windows)
 │   ├── tun_linux.rs          # Драйвер Linux TUN, Netlink, systemd-resolved
 │   └── direct_relay.rs       # Direct relay и маршрутизация по доменам/IP
-├── frontend/                 # Десктопный клиент на Flutter (2.1.1)
+├── frontend/                 # Десктопный клиент на Flutter (2.1.2)
 │   ├── lib/                  # Экраны, сервисы, подписки, локализация RU/EN
 │   ├── rust/                 # Мост flutter_rust_bridge
 │   ├── shaders/              # GPU-шейдер фона
@@ -159,6 +167,6 @@ focsq/
 - **Ядро сетевого протокола (`csqtt-core`)**: © 2026 **amurcanov**
 - **Оригинальный десктоп-клиент, UI/UX и архитектура `FOCSQ 2.0.0`**: © 2026 **luminescq** ([luminescq/focsq](https://github.com/luminescq/focsq))
 - **Алгоритм анонимного входа VK Teams (`qWDTT 1.5.1`)**: © 2026 **SpaceNeuroX** ([SpaceNeuroX/proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android))
-- **Автор форка и интеграции режима VK Teams (`v2.1.1`)**: © 2026 **Ars-hu** ([Ars-hu/focsq](https://github.com/Ars-hu/focsq))
+- **Автор форка и интеграции режима VK Teams (`v2.1.2`)**: © 2026 **Ars-hu** ([Ars-hu/focsq](https://github.com/Ars-hu/focsq))
 
 Все права на визуальное оформление, логотип, иконки и название оригинального **FOCSQ** принадлежат **luminescq**.

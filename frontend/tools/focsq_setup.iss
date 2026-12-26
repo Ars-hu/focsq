@@ -4,12 +4,12 @@
 ; Result:  build\FOCSQ-Setup.exe
 ;
 ; Версия передаётся снаружи (CI берёт её из pubspec.yaml):
-;   ISCC /DAppVersion=2.1.1 tools\focsq_setup.iss
+;   ISCC /DAppVersion=2.1.2 tools\focsq_setup.iss
 ; Без /D используется фолбэк #define ниже.
 
 ; Версия из /DAppVersion (CI), иначе фолбэк.
 #ifndef AppVersion
-  #define AppVersion "2.1.1"
+  #define AppVersion "2.1.2"
 #endif
 
 #define AppName "FOCSQ"

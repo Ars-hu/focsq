@@ -574,8 +574,13 @@ const LEGACY_DNS_EXCLUDE_CIDRS: [&str; 3] = ["8.8.8.0/24", "1.1.1.0/24", "77.88.
 /// Резервные резолверы, которые никогда не исключаются /32-маршрутом наружу.
 const TUNNEL_FALLBACK_DNS: [Ipv4Addr; 2] = [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(8, 8, 8, 8)];
 
-/// Имя временного правила Windows Firewall, перекрывающего утечку глобального IPv6 (2000::/3).
+/// Временное правило Windows Firewall, перекрывающее утечку глобального IPv6 (2000::/3)
+/// при включённом брандмауэре.
 const IPV6_BLOCK_RULE_NAME: &str = "FOCSQ-Block-IPv6";
+/// Глобальный IPv6-диапазон, который перехватывается в Wintun (не трогает ::1, fe80::, fc00::/7, ff00::/8).
+const IPV6_GLOBAL_PREFIX: &str = "2000::/3";
+/// Приоритеты RFC 6724 (store=active): ставим IPv4 (::ffff:0:0/96) выше IPv6 (::/0 = 40).
+const IPV4_MAPPED_PREFIX: &str = "::ffff:0:0/96";
 
 /// CIDR "a.b.c.d/p" → ("a.b.c.d", "dotted mask")
 fn parse_cidr(cidr: &str) -> Option<(String, String)> {
@@ -1149,12 +1154,56 @@ fn flush_dns_cache() {
     let _ = run_cmd("ipconfig", &["/flushdns"]);
 }
 
-/// Временное правило Windows Firewall, перекрывающее глобальный IPv6 (2000::/3):
-/// браузеры и клиенты получают мгновенный отказ по IPv6 и переходят на IPv4-туннель.
+/// Перекрыть утечку глобального IPv6 (2000::/3) на уровне маршрутизации и выбора адреса:
+/// работает даже при выключенном Windows Firewall (включая все три профиля OFF).
+/// Маршрут store=active привязан к адаптеру csqtt и исчезает вместе с ним при крэше.
 fn set_ipv6_block_rule() {
     remove_ipv6_block_rule();
-    let rule_arg = format!("name={IPV6_BLOCK_RULE_NAME}");
+    let iface_arg = format!("interface={ADAPTER_NAME}");
+    let prefix_arg = format!("prefix={IPV6_GLOBAL_PREFIX}");
     match run_cmd(
+        "netsh",
+        &[
+            "interface",
+            "ipv6",
+            "add",
+            "route",
+            &prefix_arg,
+            &iface_arg,
+            "metric=1",
+            "publish=no",
+            "store=active",
+        ],
+    ) {
+        Ok(_) => crate::log_error!(
+            "[TUN] IPv6-маршрут {IPV6_GLOBAL_PREFIX} перехвачен в {ADAPTER_NAME} (утечка закрыта)"
+        ),
+        Err(error) => crate::log_error!(
+            "[TUN] Не удалось добавить IPv6-маршрут {IPV6_GLOBAL_PREFIX} в {ADAPTER_NAME}: {error}"
+        ),
+    }
+
+    // Приоритет IPv4 над IPv6 (store=active — сбрасывается при отключении и перезагрузке):
+    // браузеры и клиенты сразу берут A-запись без ожидания Happy Eyeballs.
+    let v4_prefix = format!("prefix={IPV4_MAPPED_PREFIX}");
+    let _ = run_cmd(
+        "netsh",
+        &[
+            "interface",
+            "ipv6",
+            "set",
+            "prefixpolicy",
+            &v4_prefix,
+            "precedence=46",
+            "label=4",
+            "store=active",
+        ],
+    );
+
+    // Дополнительно ставим правило Windows Firewall как мгновенный отказ, если он включён.
+    let rule_arg = format!("name={IPV6_BLOCK_RULE_NAME}");
+    let remote_arg = format!("remoteip={IPV6_GLOBAL_PREFIX}");
+    let _ = run_cmd(
         "netsh",
         &[
             "advfirewall",
@@ -1166,20 +1215,41 @@ fn set_ipv6_block_rule() {
             "action=block",
             "enable=yes",
             "profile=any",
-            "remoteip=2000::/3",
+            &remote_arg,
         ],
-    ) {
-        Ok(_) => crate::log_error!(
-            "[TUN] IPv6-утечка перекрыта (правило {IPV6_BLOCK_RULE_NAME} для 2000::/3)"
-        ),
-        Err(error) => crate::log_error!(
-            "[TUN] Не удалось перекрыть IPv6-утечку ({IPV6_BLOCK_RULE_NAME}): {error}"
-        ),
-    }
+    );
 }
 
-/// Снять временное правило блокировки глобального IPv6 (идемпотентно).
+/// Снять временный IPv6-маршрут, восстановить приоритет IPv4/IPv6 и удалить правило Firewall.
 fn remove_ipv6_block_rule() {
+    let iface_arg = format!("interface={ADAPTER_NAME}");
+    let prefix_arg = format!("prefix={IPV6_GLOBAL_PREFIX}");
+    let _ = run_cmd(
+        "netsh",
+        &[
+            "interface",
+            "ipv6",
+            "delete",
+            "route",
+            &prefix_arg,
+            &iface_arg,
+            "store=active",
+        ],
+    );
+    let v4_prefix = format!("prefix={IPV4_MAPPED_PREFIX}");
+    let _ = run_cmd(
+        "netsh",
+        &[
+            "interface",
+            "ipv6",
+            "set",
+            "prefixpolicy",
+            &v4_prefix,
+            "precedence=35",
+            "label=4",
+            "store=active",
+        ],
+    );
     let rule_arg = format!("name={IPV6_BLOCK_RULE_NAME}");
     let _ = run_cmd("netsh", &["advfirewall", "firewall", "delete", "rule", &rule_arg]);
 }
