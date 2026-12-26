@@ -1,89 +1,120 @@
 <div align="center">
   <img src="frontend/assets/icon.png" alt="FOCSQ Logo" width="128" height="128">
 
-  # FOCSQ
+  # FOCSQ `v2.1.0`
 
-  <p><strong>Кроссплатформенный клиент многопоточного QUIC/TURN-туннеля</strong></p>
+  <p><strong>Кроссплатформенный клиент многопоточного QUIC/TURN-туннеля с анонимным режимом VK Teams</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0wIDMuNDQ5TDkuNzUgMi4xLjk0NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOTAxLTEuODAxIi8+PC9zdmc+&logoColor=white" alt="Windows">
+    <img src="https://img.shields.io/badge/Version-2.1.0-10B981?style=for-the-badge" alt="Version 2.1.0">
+    <img src="https://img.shields.io/badge/Core-csqtt--core%202.1.9-F97316?style=for-the-badge&logo=rust&logoColor=white" alt="Core 2.1.9">
+    <img src="https://img.shields.io/badge/Flutter-3.44.9-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
+    <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows">
     <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux">
-    <img src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
-    <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
-    <img src="https://img.shields.io/badge/Wintun%20%2F%20Netlink-7C3AED?style=for-the-badge&logo=wireguard&logoColor=white" alt="Tunnel">
-    <img src="https://img.shields.io/badge/QUIC%20%2F%20TURN-059669?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Protocol">
+    <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Android">
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/VK%20Teams-Без%20аккаунта%20и%20ссылки-2563EB?style=flat-square" alt="VK Teams">
+    <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-64748B?style=flat-square" alt="License">
   </p>
 </div>
 
-## Установка и запуск
+---
+
+## О проекте
+
+Форк оригинального **FOCSQ `2.0.0`** (`luminescq/focsq`), дополненный анонимным режимом подключения **VK Teams**, перенесённым из **`qWDTT 1.5.1`** (`SpaceNeuroX/proxy-turn-vk-android`).
+
+Режим работает полностью на стороне клиента: **ничего не нужно деплоить или обновлять на сервере**, не требуются ни аккаунт ВКонтакте, ни ручные ссылки на звонки.
+
+---
+
+## Что нового в `v2.1.0`
+
+- **Анонимный режим VK Teams**: клиент самостоятельно регистрирует гостя, открывает сессию, получает токен платформы звонков OK Calls, создаёт звонок и забирает стандартные TURN-реквизиты (`turn:IP:19302`).
+- **Надёжный дисковый кэш кредов**: полученные креды сохраняются в `teams_creds.json` (права `0600` на Linux) и переиспользуются при переподключениях; срок действия рассчитывается по серверному заголовку `Date`, поэтому сбитые часы системы не ломают кэш.
+- **Автоматическая самодиагностика кэша**: если на сохранённых кредах не поднялась ни одна TURN-аллокация, при следующем запуске они сбрасываются; при ошибках авторизации (`401`/`438`/`441`), квоты (`486`) и несовпадения аллокации (`437`/`400 ChannelBind`) креды ротируются автоматически.
+- **Защита от блокировок**: запросы сериализованы, выдерживаются паузы между попытками, при rate limit включается пауза на 60 секунд, действует лимит 20 регистраций за 10 минут.
+- **Защита маршрутов**: домены `u.myteam.vmailru.net` и `calls.okcdn.ru` исключены из туннеля, чтобы обновление кредов работало стабильно при активном VPN.
+- **Обновлённые настройки и локализация**: в выпадающем списке режимов работы добавлен пункт **VK Teams** с подсказкой; блок хешей скрывается без потери ранее сохранённых значений; добавлен перевод всех строк ядра `[VK Teams]` на русский и английский языки.
+- **Безопасность логов**: токены, `aimsid`, `session_key` и пароли не попадают в журнал и тексты ошибок.
+
+---
+
+## Возможности FOCSQ
+
+- Многопоточный туннель поверх TURN с поддержкой протокола `csqtt 2.5.x` и DTLS/direct relay.
+- Подписки по URL: импорт, автообновление, группы серверов и лимиты потоков.
+- Импорт зашифрованных ссылок `csqtt://` из браузера и Telegram.
+- Маршрутизация по доменам и IP (чёрный/белый список, пресет РФ).
+- Системный трей, автозапуск, RU/EN переключение языка на лету, включая журнал ядра.
+
+---
+
+## Как включить режим VK Teams
+
+1. Откройте **Настройки** → **Режим работы**.
+2. Выберите **`VK Teams`**.
+3. Авторизация ВКонтакте и ручные хеши звонков не нужны — выберите сервер и нажмите **Подключиться**.
+
+> Каждый блок из 10 потоков использует собственную гостевую пару кредов.
+
+---
+
+## Установка
 
 ### Windows (10 / 11)
-1. Скачайте архив или инсталлятор из раздела **Releases**:
-   * **`FOCSQ-Setup.exe`** — установщик с интеграцией в систему и настройкой автозапуска.
-   * **`FOCSQ-beta-*.zip`** — портативная версия.
-2. Запустите программу от имени Администратора (требуется для управления виртуальным адаптером Wintun).
+1. Скачайте релиз на странице [Releases](https://github.com/Ars-hu/focsq/releases/latest):
+   - **`FOCSQ-Setup.exe`** — установщик с регистрацией протокола `csqtt://` и ярлыками.
+   - **`focsq-windows-x64.zip`** — портативная сборка (распаковать и запустить `focsq.exe`).
+2. Запускайте приложение от имени администратора (требуется для создания адаптера Wintun).
 
 ### Linux (Ubuntu, Debian, Fedora, Arch и др.)
-1. Распакуйте архив с программой.
-2. Выдайте права на исполнение и запустите лаунчер:
+1. Распакуйте `focsq-linux-x64.tar.gz`.
+2. Выдайте права и запустите лаунчер:
    ```bash
    chmod +x focsq.sh focsq
    ./focsq.sh
    ```
-   *Скрипт `focsq.sh` проверяет наличие необходимых системных библиотек, выдает право `cap_net_admin` на обёртку `focsq-tun` (само приложение прав не получает — так работает загрузчик Linux) и добавляет пункт меню в список приложений.*
+   Скрипт проверит зависимости, выдаст право `cap_net_admin` на обёртку `focsq-tun` и создаст ярлык в меню приложений.
+
+### Android
+- В релиз также входят APK-пакеты из исходного дерева `mobile/` (universal и отдельные ABI). При отсутствии ключей подписи используйте debug-сборку.
 
 ---
 
 ## Сборка из исходников
 
-### Системные требования
-* **Flutter SDK:** >= 3.44.x (Dart >= 3.12.x)
-* **Rust:** >= 1.97.x
-* **Git**
+### Требования
+- **Flutter SDK**: `3.44.9` (Dart `3.12.x`)
+- **Rust**: `1.97.1`
+- **Git**
 
-### 1. Подготовка
 ```bash
-git clone https://github.com/luminescq/focsq.git
+git clone https://github.com/Ars-hu/focsq.git
 cd focsq/frontend
 ```
 
-### 2. Сборка на Windows
-
-* **Зависимости:** Visual Studio 2022 (с компонентом «Разработка классических приложений на C++»).
-
+### Windows
+Необходимы компоненты «Разработка классических приложений на C++» из Visual Studio 2022:
 ```cmd
 flutter pub get
 flutter build windows --release
 ```
-Исполняемый файл и зависимости будут собраны в: `frontend/build/windows/x64/runner/Release/`
+Готовая сборка появится в `frontend/build/windows/x64/runner/Release/`.
 
-### 3. Сборка на Linux
+### Linux
+```bash
+# Ubuntu / Debian / Mint
+sudo apt update
+sudo apt install -y clang cmake ninja-build pkg-config \
+  libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
 
-* **Установка сборочных пакетов:**
-  * **Ubuntu / Debian / Linux Mint:**
-    ```bash
-    sudo apt update
-    sudo apt install -y clang cmake ninja-build pkg-config \
-      libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
-    ```
-  * **Arch Linux / Manjaro:**
-    ```bash
-    sudo pacman -S --needed clang cmake ninja pkgconf \
-      gtk3 libsecret webkit2gtk-4.1 libayatana-appindicator
-    ```
-  * **Fedora:**
-    ```bash
-    sudo dnf install -y clang cmake ninja-build pkgconfig \
-      gtk3-devel libsecret-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel
-    ```
-
-* **Компиляция:**
-  ```bash
-  flutter pub get
-  flutter build linux --release
-  ```
-
-Готовый бандл приложения будет собран в: `frontend/build/linux/x64/release/bundle/`
+flutter pub get
+flutter build linux --release
+```
+Готовый бандл появится в `frontend/build/linux/x64/release/bundle/`.
 
 ---
 
@@ -91,22 +122,33 @@ flutter build windows --release
 
 ```text
 focsq/
-├── backend/                  # Ядро csqtt-core на Rust (протокол, воркеры, TUN)
+├── backend/                  # Ядро csqtt-core на Rust (2.1.9)
+│   ├── vk_teams.rs           # Анонимный режим VK Teams (гость, звонок, кэш, лимиты)
+│   ├── auth.rs               # Авторизация VK Calls / Auto JS / Legacy / VK Teams
+│   ├── worker.rs             # Когорты воркеров, подтверждение и ротация кредов
 │   ├── tun_win.rs            # Драйвер Wintun, IP Helper API, NRPT (Windows)
 │   ├── tun_linux.rs          # Драйвер Linux TUN, Netlink, systemd-resolved
-│   ├── dispatcher.rs         # Планировщик и диспетчер пакетов
-│   └── turn.rs               # Реализация TURN-сессий и обфускации
-├── frontend/                 # Графический интерфейс на Flutter
-│   ├── assets/               # Шрифты, иконки и статические ресурсы
-│   ├── lib/                  # Код приложения (экраны, сервисы, тема)
-│   ├── linux/                # Платформа Linux и лаунчер focsq.sh
+│   └── direct_relay.rs       # Direct relay и маршрутизация по доменам/IP
+├── frontend/                 # Десктопный клиент на Flutter (2.1.0)
+│   ├── lib/                  # Экраны, сервисы, подписки, локализация RU/EN
 │   ├── rust/                 # Мост flutter_rust_bridge
-│   └── windows/              # Платформа Windows
-└── README.md
+│   ├── shaders/              # GPU-шейдер фона
+│   ├── tools/                # Скрипт установщика Inno Setup
+│   ├── windows/              # Платформа Windows
+│   └── linux/                # Платформа Linux и лаунчер focsq.sh
+├── mobile/                   # Мобильный клиент и серверная часть (оригинал)
+└── .github/workflows/        # Автоматическая сборка Windows, Linux, Android и релизы
 ```
 
+---
+
 ## Авторские права и лицензия
-Проект распространяется на условиях лицензии **PolyForm Noncommercial 1.0.0**:
-* **Ядро сетевого протокола (`csqtt-core`):** © 2026 amurcanov
-* **Графический клиент, архитектура UI, интеграция и тулчейн:** © 2026 luminescq
-* **Дизайн, логотип и брендинг FOCSQ:** Все права на визуальное оформление, логотип и иконки принадлежат **luminescq**. При создании форков ссылка на автора дизайна обязательна.
+
+Исходный код распространяется на условиях лицензии **PolyForm Noncommercial 1.0.0**:
+
+- **Ядро сетевого протокола (`csqtt-core`)**: © 2026 **amurcanov**
+- **Оригинальный десктоп-клиент, UI/UX и архитектура `FOCSQ 2.0.0`**: © 2026 **luminescq** ([luminescq/focsq](https://github.com/luminescq/focsq))
+- **Алгоритм анонимного входа VK Teams (`qWDTT 1.5.1`)**: © 2026 **SpaceNeuroX** ([SpaceNeuroX/proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android))
+- **Автор форка и интеграции режима VK Teams (`v2.1.0`)**: © 2026 **Ars-hu** ([Ars-hu/focsq](https://github.com/Ars-hu/focsq))
+
+Все права на визуальное оформление, логотип, иконки и название оригинального **FOCSQ** принадлежат **luminescq**.

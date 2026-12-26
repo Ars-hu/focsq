@@ -163,11 +163,15 @@ abstract final class S {
   static String get optCaptcha => _en ? 'Captcha' : 'Капча';
   static String get optCalls => _en ? 'Calls' : 'Звонки';
   static String get optAutoVk => _en ? 'Auto VK' : 'Авто ВК';
+  static String get optVkTeams => 'VK Teams';
   static String get optManual => _en ? 'Manual' : 'Ручной';
   static String get optAutoApi => _en ? 'Auto API' : 'Авто API';
   static String get optMaskSimple => _en ? 'Simple' : 'Простая';
   static String get optMaskMedium => _en ? 'Medium' : 'Средняя';
 
+  static String get warnVkTeamsInfo => _en
+      ? 'Anonymous connection via VK Teams: no VK account or call link required'
+      : 'Анонимное подключение через VK Teams: не нужны аккаунт ВК и ссылка на звонок';
   static String get warnAutoVkPair => _en
       ? '"Auto VK" work mode only works together with "Auto VK" hashes'
       : 'Режим работы "Авто ВК" работает только в паре с хешами "Авто ВК"';

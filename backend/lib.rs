@@ -44,6 +44,7 @@ mod turn_endpoint;
 mod turn_stream;
 mod udp_batch;
 mod vk_js_calls;
+mod vk_teams;
 mod worker;
 mod wrap;
 // [FOCSQ] Общие модули апстрима v2.1.9 (shared/): кадрирование потоков
@@ -235,12 +236,13 @@ pub async fn run_client(
     if arguments.validate_vk_hashes {
         return run_vk_hash_validation(&arguments).await;
     }
-    let js_hash_mode = arguments.vk_hash_mode == "auto_js";
-    let js_auth_mode = arguments.vk_auth_mode == "auto_js";
+    let teams_auth_mode = arguments.vk_auth_mode.eq_ignore_ascii_case("teams");
+    let js_hash_mode = !teams_auth_mode && arguments.vk_hash_mode == "auto_js";
+    let js_auth_mode = !teams_auth_mode && arguments.vk_auth_mode == "auto_js";
     if js_auth_mode && !js_hash_mode {
         bail!("[КЛИЕНТ] Режим авторизации Auto JS требует режим хешей Auto JS");
     }
-    if arguments.peer.is_empty() || (!js_hash_mode && arguments.vk.is_empty()) {
+    if arguments.peer.is_empty() || (!teams_auth_mode && !js_hash_mode && arguments.vk.is_empty()) {
         bail!("[КЛИЕНТ] Нужны -peer и хеши VK");
     }
     if arguments.password.is_empty() {
@@ -252,7 +254,9 @@ pub async fn run_client(
     let wrap_key = derive_wrap_key(&arguments.password)?;
     let mut js_calls = None;
     let mut js_credential_broker = None;
-    let hash_source = if js_hash_mode {
+    let hash_source = if teams_auth_mode {
+        vk_teams::TEAMS_LINK_PLACEHOLDER.to_owned()
+    } else if js_hash_mode {
         if arguments.vk_js_token.trim().is_empty() {
             bail!("[КЛИЕНТ] Режим Auto JS требует токен VK (vk_js_token из авторизации)");
         }
@@ -671,6 +675,8 @@ fn schedule_vk_endpoint_excludes(cancel: tokio_util::sync::CancellationToken) {
         "oauth.vk.ru",
         "oauth.vk.com",
         "vk.com",
+        "u.myteam.vmailru.net",
+        "calls.okcdn.ru",
     ];
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(15));

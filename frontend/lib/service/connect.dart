@@ -269,17 +269,22 @@ class ConnectService extends ChangeNotifier {
     final authMode = switch (settings.workMode) {
       'Авто ВК' => 'auto_js',
       'Капча' => 'legacy',
+      'VK Teams' => 'teams',
       _ => 'vkcalls',
     };
+    final isTeamsMode = authMode == 'teams';
 
-    if (authMode == 'auto_js' && hashMode != 'auto_js') {
+    if (isTeamsMode) {
+      hashMode = 'teams';
+    } else if (authMode == 'auto_js' && hashMode != 'auto_js') {
       hashMode = 'auto_js';
     }
 
     String? vkToken;
-    if (hashMode == 'auto_api' ||
-        hashMode == 'auto_js' ||
-        authMode == 'auto_js') {
+    if (!isTeamsMode &&
+        (hashMode == 'auto_api' ||
+            hashMode == 'auto_js' ||
+            authMode == 'auto_js')) {
       final vk = await VkToken.readWithStatus();
       if (vk.issue != null) {
         return S.errVkTokenIssue(vk.issue!);
@@ -290,9 +295,9 @@ class ConnectService extends ChangeNotifier {
       }
     }
 
-    var vkValue = settings.customHashes.trim();
+    var vkValue = isTeamsMode ? 'vkteams' : settings.customHashes.trim();
     var allowRedistribution = false;
-    if (hashMode == 'manual' && vkValue.isEmpty) {
+    if (!isTeamsMode && hashMode == 'manual' && vkValue.isEmpty) {
       return S.errManualHashesRequired;
     }
 

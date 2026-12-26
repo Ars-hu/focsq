@@ -60,6 +60,32 @@ class CoreLineLocalizer {
       '[VK JS] Calls finished {0}/{1}',
     ),
 
+    // --- VK Teams (vk_teams.rs) ---
+    (
+      '[VK Teams] Кэш кредов не сохранён: {error:#}',
+      '[VK Teams] Credentials cache not saved: {0}',
+    ),
+    (
+      '[VK Teams] На сохранённых кредах в прошлый раз не поднялся ни один поток — беру новые',
+      '[VK Teams] No stream started on cached creds last time — fetching new ones',
+    ),
+    (
+      '[STREAM {stream_id}] [VK Teams] Креды получены из кэша: TURN {addrs}',
+      '[STREAM {0}] [VK Teams] Creds loaded from cache: TURN {1}',
+    ),
+    (
+      '[STREAM {stream_id}] [VK Teams] Регистрирую гостя и создаю звонок (попытка {attempt}/{TEAMS_ATTEMPTS})...',
+      '[STREAM {0}] [VK Teams] Registering guest and creating call (attempt {1}/{2})...',
+    ),
+    (
+      '[STREAM {stream_id}] [VK Teams] Креды получены: TURN {addrs}, живут ещё {minutes} мин',
+      '[STREAM {0}] [VK Teams] Creds obtained: TURN {1}, valid for {2} min',
+    ),
+    (
+      '[STREAM {stream_id}] [VK Teams] Ошибка: {error:#}',
+      '[STREAM {0}] [VK Teams] Error: {1}',
+    ),
+
     // --- Капча (captcha.rs, captcha_slider.rs) ---
     (
       '[STREAM {stream_id}] [КАПЧА] WBV: режим из настроек Android',

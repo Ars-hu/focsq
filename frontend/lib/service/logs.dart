@@ -370,6 +370,10 @@ class LogService extends ChangeNotifier {
       return null;
     }
 
+    if (trimmed.contains('[VK Teams]')) {
+      return trimmed;
+    }
+
     const keepPrefixes = [
       '[CONNECT]',
       '[CORE]',

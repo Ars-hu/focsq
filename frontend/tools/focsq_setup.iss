@@ -4,16 +4,16 @@
 ; Result:  build\FOCSQ-Setup.exe
 ;
 ; Версия передаётся снаружи (CI берёт её из pubspec.yaml):
-;   ISCC /DAppVersion=1.0.0 tools\focsq_setup.iss
+;   ISCC /DAppVersion=2.1.0 tools\focsq_setup.iss
 ; Без /D используется фолбэк #define ниже.
 
 ; Версия из /DAppVersion (CI), иначе фолбэк.
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "2.1.0"
 #endif
 
 #define AppName "FOCSQ"
-#define AppPublisher "Luminescq"
+#define AppPublisher "Luminescq & Ars-hu"
 #define ReleaseDir "..\build\windows\x64\runner\Release"
 
 [Setup]

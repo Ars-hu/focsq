@@ -7,6 +7,7 @@ use crate::{
     namegen::generate_name,
     profiles::{Profile, load_saved_profile, random_profile},
     vk_js_calls::{CredentialBroker, MAX_ACCOUNT_CREDENTIALS},
+    vk_teams::{VkTeamsAuth, default_cache_path as default_teams_cache_path},
 };
 use anyhow::{Context, Result, bail};
 use primp::{Client, Impersonate, ImpersonateOS, PseudoId, PseudoOrder, cookie::Jar, header};
@@ -117,6 +118,7 @@ impl std::error::Error for VkRateLimitError {}
 pub struct VkAuth {
     mode: Arc<str>,
     auto_js: Option<Arc<CredentialBroker>>,
+    teams: Option<Arc<VkTeamsAuth>>,
     profile: Profile,
     credentials: Arc<[VkCredentials]>,
     captcha: Arc<CaptchaSolver>,
@@ -139,21 +141,38 @@ impl VkAuth {
         captcha: Arc<CaptchaSolver>,
         auto_js: Option<Arc<CredentialBroker>>,
     ) -> Self {
-        let mode = if mode.eq_ignore_ascii_case("auto_js") {
+        let mode = if mode.eq_ignore_ascii_case("teams") {
+            "teams"
+        } else if mode.eq_ignore_ascii_case("auto_js") {
             "auto_js"
         } else if mode.eq_ignore_ascii_case("legacy") {
             "legacy"
         } else {
             "vkcalls"
         };
+        let teams = (mode == "teams")
+            .then(|| Arc::new(VkTeamsAuth::new(default_teams_cache_path())));
         Self {
             mode: Arc::from(mode),
             auto_js,
+            teams,
             profile,
             credentials: load_credentials(client_ids).into(),
             captcha,
             captcha_lockout_until: AtomicI64::new(0),
             rate_limit_lockout_until: AtomicI64::new(0),
+        }
+    }
+
+    pub async fn confirm_teams_credentials(&self, stream_id: usize) {
+        if let Some(teams) = self.teams.as_ref() {
+            teams.confirm_credentials(stream_id).await;
+        }
+    }
+
+    pub async fn drop_teams_credentials(&self, stream_id: usize) {
+        if let Some(teams) = self.teams.as_ref() {
+            teams.drop_credentials(stream_id).await;
         }
     }
 
@@ -166,6 +185,13 @@ impl VkAuth {
     }
 
     pub async fn get_credentials(&self, link: &str, stream_id: usize) -> Result<TurnCredentials> {
+        if self.mode.as_ref() == "teams" {
+            let teams = self
+                .teams
+                .as_ref()
+                .context("VK Teams auth client отсутствует")?;
+            return teams.get_credentials(stream_id).await;
+        }
         if self.mode.as_ref() == "auto_js" {
             let credential_id = stream_id / 100;
             let auto_js_result = match self.auto_js.as_ref() {

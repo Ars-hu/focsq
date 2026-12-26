@@ -684,13 +684,27 @@ impl GroupCredentials {
     }
 
     async fn invalidate(&self, lease: &CredentialLease) {
-        let mut state = self.state.lock().await;
-        if state.invalidate(lease) {
+        let invalidated = {
+            let mut state = self.state.lock().await;
+            state.invalidate(lease)
+        };
+        if invalidated {
+            self.context
+                .auth
+                .drop_teams_credentials(credential_stream_id(self.credential_id))
+                .await;
             crate::log_error!(
                 "[КРЕД #{}] Невалиден, запрашиваем новый",
                 self.credential_id
             );
         }
+    }
+
+    async fn confirm_credentials(&self) {
+        self.context
+            .auth
+            .confirm_teams_credentials(credential_stream_id(self.credential_id))
+            .await;
     }
 
     async fn record_allocation(&self, lease: &CredentialLease) {
@@ -702,11 +716,25 @@ impl GroupCredentials {
     }
 
     async fn rotate_after_quota(&self, lease: &CredentialLease) -> QuotaRotation {
-        self.state.lock().await.rotate_after_quota(lease)
+        let rotation = self.state.lock().await.rotate_after_quota(lease);
+        if matches!(rotation, QuotaRotation::Rotated(_)) {
+            self.context
+                .auth
+                .drop_teams_credentials(credential_stream_id(self.credential_id))
+                .await;
+        }
+        rotation
     }
 
     async fn retry_after_mismatch(&self, lease: &CredentialLease) -> AllocationMismatch {
-        self.state.lock().await.retry_after_mismatch(lease)
+        let outcome = self.state.lock().await.retry_after_mismatch(lease);
+        if matches!(outcome, AllocationMismatch::Rotated) {
+            self.context
+                .auth
+                .drop_teams_credentials(credential_stream_id(self.credential_id))
+                .await;
+        }
+        outcome
     }
 }
 
@@ -901,6 +929,7 @@ async fn worker_loop(
                     allocation_observed = true;
                     if allocated.is_ok() {
                         group_creds.record_allocation(&credential_lease).await;
+                        group_creds.confirm_credentials().await;
                         context.events.network_recovered();
                     }
                 }

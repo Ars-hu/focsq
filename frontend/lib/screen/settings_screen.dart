@@ -83,12 +83,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'Капча' => S.optCaptcha,
     'Звонки' => S.optCalls,
     'Авто ВК' => S.optAutoVk,
+    'VK Teams' => S.optVkTeams,
     _ => v,
   };
   static String _workModeKey(String l) {
     if (l == S.optCaptcha) return 'Капча';
     if (l == S.optCalls) return 'Звонки';
     if (l == S.optAutoVk) return 'Авто ВК';
+    if (l == S.optVkTeams) return 'VK Teams';
     return l;
   }
 
@@ -397,6 +399,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           trailing: CustomDropdown(
                             value: _workModeLabel(_settings!.workMode),
                             items: const [
+                              'VK Teams',
                               'Капча',
                               'Звонки',
                               'Авто ВК',
@@ -420,7 +423,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             },
                           ),
                         ),
-                        if (_settings!.workMode == 'Авто ВК' && !_hasToken)
+                        if (_settings!.workMode == 'VK Teams')
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: 20,
+                              top: 4,
+                              bottom: 8,
+                            ),
+                            child: Text(
+                              S.warnVkTeamsInfo,
+                              style: const TextStyle(
+                                color: AppColors.info,
+                                fontSize: 12,
+                              ),
+                            ),
+                          )
+                        else if (_settings!.workMode == 'Авто ВК' && !_hasToken)
                           Padding(
                             padding: const EdgeInsets.only(
                               left: 20,
@@ -438,46 +456,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         else
                           const SizedBox(height: 8),
 
-                        _SettingsRow(
-                          title: S.hashes,
-                          trailing: CustomDropdown(
-                            value: _hashesLabel(_settings!.hashes),
-                            items: const [
-                              'Ручной',
-                              'Авто API',
-                              'Авто ВК',
-                            ].map(_hashesLabel).toList(),
-                            onChanged: (label) => _updateSettings(
-                              (s) => s.hashes = _hashesKey(label),
-                            ),
-                          ),
-                        ),
-                        if (_settings!.hashes == 'Ручной') ...[
-                          const SizedBox(height: 8),
-                          CustomTextField(
-                            controller: _manualHashesCtrl,
-                            hint: S.hashHint,
-                          ),
-                        ],
-                        if ((_settings!.hashes == 'Авто API' ||
-                                _settings!.hashes == 'Авто ВК') &&
-                            !_hasToken)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 20,
-                              top: 4,
-                              bottom: 8,
-                            ),
-                            child: Text(
-                              S.warnHashesVkNeeded,
-                              style: const TextStyle(
-                                color: AppColors.warning,
-                                fontSize: 12,
+                        if (_settings!.workMode != 'VK Teams') ...[
+                          _SettingsRow(
+                            title: S.hashes,
+                            trailing: CustomDropdown(
+                              value: _hashesLabel(_settings!.hashes),
+                              items: const [
+                                'Ручной',
+                                'Авто API',
+                                'Авто ВК',
+                              ].map(_hashesLabel).toList(),
+                              onChanged: (label) => _updateSettings(
+                                (s) => s.hashes = _hashesKey(label),
                               ),
                             ),
-                          )
-                        else
-                          const SizedBox(height: 8),
+                          ),
+                          if (_settings!.hashes == 'Ручной') ...[
+                            const SizedBox(height: 8),
+                            CustomTextField(
+                              controller: _manualHashesCtrl,
+                              hint: S.hashHint,
+                            ),
+                          ],
+                          if ((_settings!.hashes == 'Авто API' ||
+                                  _settings!.hashes == 'Авто ВК') &&
+                              !_hasToken)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: 20,
+                                top: 4,
+                                bottom: 8,
+                              ),
+                              child: Text(
+                                S.warnHashesVkNeeded,
+                                style: const TextStyle(
+                                  color: AppColors.warning,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 8),
+                        ],
 
                         _SettingsRow(
                           title: S.masking,

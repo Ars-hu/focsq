@@ -424,23 +424,31 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Примечания к релизу (коммиты с прошлого тега)
+      - name: Примечания к релизу
         id: notes
         run: |
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${GITHUB_REF_NAME}$" | head -1 || true)
-          RANGE="${PREV_TAG:+$PREV_TAG..}$GITHUB_REF_NAME"
           {
-            if [ -n "$PREV_TAG" ]; then
-              echo "Изменения с $PREV_TAG:"
-            else
-              echo "Первый релиз."
-            fi
-            git log --format='- %s (%h)' "$RANGE" 2>/dev/null | head -60 || true
+            echo "## FOCSQ ${GITHUB_REF_NAME}"
             echo
-            echo '## Установка'
-            echo '- **Windows**: `FOCSQ-Setup.exe` — установщик (Inno Setup). Альтернатива без установки: распаковать `focsq-windows-x64.zip`, запустить `focsq.exe`.'
-            echo '- **Linux**: распаковать `focsq-linux-x64.tar.gz`, запустить `focsq.sh` (он сам поставит зависимости, выдаст cap_net_admin через focsq-tun и запустит приложение).'
-            echo '- **Android**: `focsq-android` содержит universal-APK и ABI-варианты; release-APK подписан только при наличии секретов подписи, иначе используйте debug-сборку (`-forktest`).'
+            echo "### Что нового"
+            echo "- Добавлен анонимный режим работы **VK Teams**: подключение к TURN без аккаунта ВКонтакте, без ссылки на звонок и без каких-либо изменений на сервере."
+            echo "- Реализована 5-шаговая цепочка получения TURN-кредов на Rust (без новых зависимостей): регистрация гостя, открытие сессии, получение токена OK Calls, анонимный вход и создание звонка."
+            echo "- Добавлено дисковое кэширование TURN-кредов \`teams_creds.json\` (права \`0600\` на Linux) с автоматическим подтверждением после успешной аллокации, сбросом при ошибке и учётом серверного заголовка \`Date\`."
+            echo "- Добавлена защита от частых запросов: сериализация регистраций, пауза между запросами, блокировка при rate limit и лимит 20 регистраций за 10 минут."
+            echo "- Домены \`u.myteam.vmailru.net\` и \`calls.okcdn.ru\` добавлены в исключения маршрутизации, чтобы обновление кредов не уходило внутрь туннеля."
+            echo "- В настройках добавлен выбор режима **VK Teams** (с подсказкой, скрытием ненужного блока хешей без затирания сохранённых данных), перевод всех сообщений на русский и английский языки и отображение логов \`[VK Teams]\` в обычном режиме."
+            echo "- Обновлена версия приложения до актуальной (\`${GITHUB_REF_NAME}\`, ядро \`csqtt-core 2.1.9\`)."
+            echo
+            echo "### Авторы"
+            echo "- **Ядро протокола (\`csqtt-core\`)**: amurcanov"
+            echo "- **Оригинальный интерфейс и клиент (FOCSQ 2.0.0)**: luminescq"
+            echo "- **Режим анонимного входа VK Teams (qWDTT 1.5.1)**: SpaceNeuroX"
+            echo "- **Разработка форка и интеграция (${GITHUB_REF_NAME})**: Ars-hu"
+            echo
+            echo "### Установка"
+            echo "- **Windows**: \`FOCSQ-Setup.exe\` — установщик (Inno Setup). Альтернатива без установки: распаковать \`focsq-windows-x64.zip\`, запустить \`focsq.exe\` от имени администратора."
+            echo "- **Linux**: распаковать \`focsq-linux-x64.tar.gz\`, выполнить \`chmod +x focsq.sh focsq && ./focsq.sh\`."
+            echo "- **Android**: в релиз входят универсальный и ABI-варианты APK (если секреты подписи не заданы, используйте debug-сборку)."
           } > notes.md
 
       # gh на ubuntu-runner предустановлен и аутентифицирован через
@@ -450,8 +458,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -lh dist/
-          # Пересборка релиза: старый v1.0.0 (без Setup.exe и с багом 740)
-          # удаляем целиком и создаём заново на свежих артефактах.
           gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
           gh release create "$GITHUB_REF_NAME" \
             --title "FOCSQ $GITHUB_REF_NAME" \
