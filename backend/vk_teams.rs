@@ -343,7 +343,7 @@ impl PrimpTeamsPoster {
         let mut client = Client::builder()
             .impersonate(Impersonate::ChromeV146)
             .impersonate_os(ImpersonateOS::Linux)
-            .timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(10))
             .cookie_provider(Arc::new(Jar::default()))
             .redirect(primp::redirect::Policy::limited(10))
             .dns_resolver(dns::global())

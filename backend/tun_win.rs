@@ -547,11 +547,11 @@ fn tun_gateway(ip: Ipv4Addr) -> Ipv4Addr {
 /// покрывают его целиком без гонок динамического резолва. Динамический
 /// exclude_host_ip остаётся страховкой.
 ///
-/// [FOCSQ] Публичные DNS (8.8.8.0/24, 1.1.1.0/24) из списка УДАЛЕНЫ:
+/// [FOCSQ] Публичные DNS (8.8.8.0/24, 1.1.1.0/24, 77.88.0.0/18) из списка УДАЛЕНЫ:
 /// заехали из PWDTT, где DNS принципиально идёт напрямую, а у нас DNS
-/// туннеля (1.1.1.1) обязан идти В ТУННЕЛЬ — иначе провайдер с DPI
-/// отравляет резолв заблокированных доменов даже на сторонний резолвер.
-const VK_EXCLUDE_CIDRS: [&str; 13] = [
+/// туннеля (включая 77.88.8.8/77.88.8.1 от сервера и резервы 1.1.1.1/8.8.8.8)
+/// обязан идти В ТУННЕЛЬ — иначе провайдер с DPI или гео-DNS ломает резолв.
+const VK_EXCLUDE_CIDRS: [&str; 12] = [
     "87.240.128.0/18",
     "87.240.192.0/19",
     "90.156.0.0/16",
@@ -564,13 +564,18 @@ const VK_EXCLUDE_CIDRS: [&str; 13] = [
     "194.67.64.0/18",
     "195.82.146.0/23",
     "213.180.193.0/24",
-    "77.88.0.0/18",
 ];
 
-/// [FOCSQ] Бывшие члены VK_EXCLUDE_CIDRS: их /24-маршруты напрямую могли
-/// остаться от прошлых сессий (крэш без teardown) — подчистить при
+/// [FOCSQ] Бывшие члены VK_EXCLUDE_CIDRS: их маршруты напрямую могли
+/// остаться от прошлых сессий (крэш без teardown или v2.1.0) — подчистить при
 /// следующем подключении, иначе DNS туннеля продолжит уходить напрямую.
-const LEGACY_DNS_EXCLUDE_CIDRS: [&str; 2] = ["8.8.8.0/24", "1.1.1.0/24"];
+const LEGACY_DNS_EXCLUDE_CIDRS: [&str; 3] = ["8.8.8.0/24", "1.1.1.0/24", "77.88.0.0/18"];
+
+/// Резервные резолверы, которые никогда не исключаются /32-маршрутом наружу.
+const TUNNEL_FALLBACK_DNS: [Ipv4Addr; 2] = [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(8, 8, 8, 8)];
+
+/// Имя временного правила Windows Firewall, перекрывающего утечку глобального IPv6 (2000::/3).
+const IPV6_BLOCK_RULE_NAME: &str = "FOCSQ-Block-IPv6";
 
 /// CIDR "a.b.c.d/p" → ("a.b.c.d", "dotted mask")
 fn parse_cidr(cidr: &str) -> Option<(String, String)> {
@@ -934,6 +939,9 @@ pub async fn apply_tunconf(ip: &str, dns: &str, peer_ip: &str) -> Result<()> {
             stale_routes.push(format!("{server} mask {HOST_MASK}"));
         }
     }
+    for fallback in TUNNEL_FALLBACK_DNS {
+        stale_routes.push(format!("{fallback} mask {HOST_MASK}"));
+    }
     for stale in &stale_routes {
         route_delete(stale);
     }
@@ -978,16 +986,17 @@ pub async fn apply_tunconf(ip: &str, dns: &str, peer_ip: &str) -> Result<()> {
     // туннель (пинг, IP-трафик) работал. На Android таких исключений нет,
     // поэтому телефон работает там, где Windows терял резолв.
     let system_dns = system_dns_servers();
-    let tunnel_dns: HashSet<Ipv4Addr> = dns_servers
+    let mut protected_dns: HashSet<Ipv4Addr> = dns_servers
         .iter()
         .filter_map(|server| server.parse::<Ipv4Addr>().ok())
         .collect();
+    protected_dns.extend(TUNNEL_FALLBACK_DNS);
     let overridden: Vec<&String> = system_dns
         .iter()
         .filter(|server| {
             server
                 .parse::<Ipv4Addr>()
-                .is_ok_and(|ip| tunnel_dns.contains(&ip))
+                .is_ok_and(|ip| protected_dns.contains(&ip))
         })
         .collect();
     if !overridden.is_empty() {
@@ -1007,7 +1016,7 @@ pub async fn apply_tunconf(ip: &str, dns: &str, peer_ip: &str) -> Result<()> {
         .filter(|server| {
             server
                 .parse::<Ipv4Addr>()
-                .is_ok_and(|ip| !tunnel_dns.contains(&ip))
+                .is_ok_and(|ip| !protected_dns.contains(&ip))
         })
         .collect();
     dns_excludes.sort();
@@ -1045,25 +1054,32 @@ pub async fn apply_tunconf(ip: &str, dns: &str, peer_ip: &str) -> Result<()> {
     let guid = luid_to_guid(luid)?;
     set_dns(guid, &dns_servers)?;
 
+    // [FOCSQ] Перекрываем глобальный IPv6 (2000::/3), чтобы трафик к сайтам
+    // с AAAA-записями (ChatGPT, Claude и др.) не утекал мимо IPv4-туннеля.
+    // Локальные диапазоны (::1, fe80::/10, fc00::/7, ff00::/8) не затрагиваются.
+    set_ipv6_block_rule();
+
     // [FOCSQ] NRPT подавляет параллельные запросы к DNS физического
     // адаптера (роутер отвечает быстрее и перебивает туннельный ответ).
     set_nrpt_rule(&dns_servers[0]);
+    flush_dns_cache();
 
     // [FOCSQ] TUNCONF-DNS может быть недостижим С СЕРВЕРА: 77.88.8.8 молчит
     // с части хостеров/регионов, при этом 1.1.1.1 через тот же туннель
     // отвечает — и резолв умирает целиком при живом туннеле (пинг ходит,
     // nslookup таймаутит). Проверяем резолверы живым UDP-запросом через
-    // туннель и при полном молчании переключаем адаптер и NRPT на резервный.
-    const DNS_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
-    let fallback_dns = [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(8, 8, 8, 8)];
+    // туннель с повтором (во время старта 100 воркеров первый UDP может
+    // потеряться) и при полном молчании переключаем адаптер и NRPT на резервный.
+    const DNS_PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
+    const DNS_PROBE_ATTEMPTS: usize = 2;
     if !dns_servers
         .iter()
         .filter_map(|server| server.parse::<Ipv4Addr>().ok())
-        .any(|server| probe_dns(server, DNS_PROBE_TIMEOUT))
+        .any(|server| probe_dns_with_retries(server, DNS_PROBE_TIMEOUT, DNS_PROBE_ATTEMPTS))
     {
-        match fallback_dns
+        match TUNNEL_FALLBACK_DNS
             .into_iter()
-            .find(|server| probe_dns(*server, DNS_PROBE_TIMEOUT))
+            .find(|server| probe_dns_with_retries(*server, DNS_PROBE_TIMEOUT, DNS_PROBE_ATTEMPTS))
         {
             Some(backup) => {
                 crate::log_error!(
@@ -1071,6 +1087,7 @@ pub async fn apply_tunconf(ip: &str, dns: &str, peer_ip: &str) -> Result<()> {
                 );
                 set_dns(guid, &[backup.to_string()])?;
                 set_nrpt_rule(&backup.to_string());
+                flush_dns_cache();
             }
             None => {
                 crate::log_error!(
@@ -1113,6 +1130,58 @@ fn probe_dns(server: Ipv4Addr, timeout: Duration) -> bool {
     }
     let mut buffer = [0u8; 512];
     socket.recv_from(&mut buffer).is_ok()
+}
+
+fn probe_dns_with_retries(server: Ipv4Addr, timeout: Duration, attempts: usize) -> bool {
+    for attempt in 0..attempts {
+        if probe_dns(server, timeout) {
+            return true;
+        }
+        if attempt + 1 < attempts {
+            std::thread::sleep(Duration::from_millis(150));
+        }
+    }
+    false
+}
+
+/// Сбросить кэш системного резолвера, чтобы старые AAAA/гео-ответы не пережили подключение.
+fn flush_dns_cache() {
+    let _ = run_cmd("ipconfig", &["/flushdns"]);
+}
+
+/// Временное правило Windows Firewall, перекрывающее глобальный IPv6 (2000::/3):
+/// браузеры и клиенты получают мгновенный отказ по IPv6 и переходят на IPv4-туннель.
+fn set_ipv6_block_rule() {
+    remove_ipv6_block_rule();
+    let rule_arg = format!("name={IPV6_BLOCK_RULE_NAME}");
+    match run_cmd(
+        "netsh",
+        &[
+            "advfirewall",
+            "firewall",
+            "add",
+            "rule",
+            &rule_arg,
+            "dir=out",
+            "action=block",
+            "enable=yes",
+            "profile=any",
+            "remoteip=2000::/3",
+        ],
+    ) {
+        Ok(_) => crate::log_error!(
+            "[TUN] IPv6-утечка перекрыта (правило {IPV6_BLOCK_RULE_NAME} для 2000::/3)"
+        ),
+        Err(error) => crate::log_error!(
+            "[TUN] Не удалось перекрыть IPv6-утечку ({IPV6_BLOCK_RULE_NAME}): {error}"
+        ),
+    }
+}
+
+/// Снять временное правило блокировки глобального IPv6 (идемпотентно).
+fn remove_ipv6_block_rule() {
+    let rule_arg = format!("name={IPV6_BLOCK_RULE_NAME}");
+    let _ = run_cmd("netsh", &["advfirewall", "firewall", "delete", "rule", &rule_arg]);
 }
 
 /// [FOCSQ] NRPT-правило (Name Resolution Policy Table) на время сессии:
@@ -1233,8 +1302,10 @@ fn apply_deferred_excludes(gateway: &str, interface: &str) {
 
 /// Снять маршруты, добавленные apply_tunconf. Вызывается при остановке клиента.
 pub fn remove_routes() {
-    // [FOCSQ] NRPT-правило сессии больше не должно перехватывать резолюцию
+    // [FOCSQ] Снимаем NRPT-правило и временную блокировку глобального IPv6
     remove_nrpt_rule();
+    remove_ipv6_block_rule();
+    flush_dns_cache();
     let entries: Vec<String> = {
         let mut pending = cleanup_routes().lock().unwrap();
         std::mem::take(&mut *pending)

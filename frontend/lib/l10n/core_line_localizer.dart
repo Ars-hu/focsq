@@ -365,6 +365,14 @@ class CoreLineLocalizer {
       '[TUN] NRPT: в системе осталось {residual} посторонних правил (не наши — не трогаем)',
       '[TUN] NRPT: {0} foreign rules left in the system (not ours — leaving them)',
     ),
+    (
+      '[TUN] IPv6-утечка перекрыта (правило {IPV6_BLOCK_RULE_NAME} для 2000::/3)',
+      '[TUN] IPv6 leak blocked (rule {0} for 2000::/3)',
+    ),
+    (
+      '[TUN] Не удалось перекрыть IPv6-утечку ({IPV6_BLOCK_RULE_NAME}): {error}',
+      '[TUN] Failed to block IPv6 leak ({0}): {1}',
+    ),
     ('[TUN] Адаптер удалён', '[TUN] Adapter removed'),
 
     // --- Воркеры / TURN (worker.rs) ---

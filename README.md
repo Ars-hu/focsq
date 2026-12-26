@@ -1,12 +1,12 @@
 <div align="center">
   <img src="frontend/assets/icon.png" alt="FOCSQ Logo" width="128" height="128">
 
-  # FOCSQ `v2.1.0`
+  # FOCSQ `v2.1.1`
 
   <p><strong>Кроссплатформенный клиент многопоточного QUIC/TURN-туннеля с анонимным режимом VK Teams</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-2.1.0-10B981?style=for-the-badge" alt="Version 2.1.0">
+    <img src="https://img.shields.io/badge/Version-2.1.1-10B981?style=for-the-badge" alt="Version 2.1.1">
     <img src="https://img.shields.io/badge/Core-csqtt--core%202.1.9-F97316?style=for-the-badge&logo=rust&logoColor=white" alt="Core 2.1.9">
     <img src="https://img.shields.io/badge/Flutter-3.44.9-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
     <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge" alt="Windows">
@@ -27,6 +27,16 @@
 Форк оригинального **FOCSQ `2.0.0`** (`luminescq/focsq`), дополненный анонимным режимом подключения **VK Teams**, перенесённым из **`qWDTT 1.5.1`** (`SpaceNeuroX/proxy-turn-vk-android`).
 
 Режим работает полностью на стороне клиента: **ничего не нужно деплоить или обновлять на сервере**, не требуются ни аккаунт ВКонтакте, ни ручные ссылки на звонки.
+
+---
+
+## Что нового в `v2.1.1`
+
+- **Перекрытие утечки IPv6 на Windows**: на время VPN-сессии добавляется временное правило Windows Firewall `FOCSQ-Block-IPv6` для глобального IPv6 (`2000::/3`, локальные `::1`, `fe80::/10`, `fc00::/7` и `ff00::/8` не затрагиваются) — браузеры и клиенты мгновенно переходят на IPv4-туннель вместо утечки к провайдеру. При отключении правило снимается автоматически.
+- **Исправлена утечка DNS мимо туннеля (Windows и Linux)**: подсеть `77.88.0.0/18` убрана из `VK_EXCLUDE_CIDRS` и перенесена в список очистки устаревших маршрутов `LEGACY_DNS_EXCLUDE_CIDRS`, чтобы DNS сервера (`77.88.8.8`/`77.88.8.1`) шёл внутрь туннеля.
+- **Защита резервных DNS**: адреса `1.1.1.1` и `8.8.8.8` больше не исключаются `/32`-маршрутом наружу, даже если совпадают с системным DNS адаптера (например, PdaNet); старые `/32`-маршруты очищаются при подключении.
+- **Стабильная проверка DNS и сброс кэша**: в `probe_dns` добавлены повторы (2 попытки по 1,5 с с паузой 150 мс) для устойчивости при одновременном старте 100 воркеров; добавлен сброс кэша DNS (`ipconfig /flushdns`) при подключении, смене резолвера и отключении.
+- **Ускорен холодный старт VK Teams**: HTTP-таймаут запросов регистрации гостя снижен с 20 до 10 секунд.
 
 ---
 
@@ -80,7 +90,7 @@
    Скрипт проверит зависимости, выдаст право `cap_net_admin` на обёртку `focsq-tun` и создаст ярлык в меню приложений.
 
 ### Android
-- Режим VK Teams добавлен в десктопный клиент (Windows / Linux); дерево `mobile/` оставлено без изменений и в релизе `v2.1.0` не собирается. Запуск Android-сборки в Actions доступен вручную через `workflow_dispatch`.
+- Режим VK Teams добавлен в десктопный клиент (Windows / Linux); дерево `mobile/` оставлено без изменений и в релизе `v2.1.1` не собирается. Запуск Android-сборки в Actions доступен вручную через `workflow_dispatch`.
 
 ---
 
@@ -129,7 +139,7 @@ focsq/
 │   ├── tun_win.rs            # Драйвер Wintun, IP Helper API, NRPT (Windows)
 │   ├── tun_linux.rs          # Драйвер Linux TUN, Netlink, systemd-resolved
 │   └── direct_relay.rs       # Direct relay и маршрутизация по доменам/IP
-├── frontend/                 # Десктопный клиент на Flutter (2.1.0)
+├── frontend/                 # Десктопный клиент на Flutter (2.1.1)
 │   ├── lib/                  # Экраны, сервисы, подписки, локализация RU/EN
 │   ├── rust/                 # Мост flutter_rust_bridge
 │   ├── shaders/              # GPU-шейдер фона
@@ -149,6 +159,6 @@ focsq/
 - **Ядро сетевого протокола (`csqtt-core`)**: © 2026 **amurcanov**
 - **Оригинальный десктоп-клиент, UI/UX и архитектура `FOCSQ 2.0.0`**: © 2026 **luminescq** ([luminescq/focsq](https://github.com/luminescq/focsq))
 - **Алгоритм анонимного входа VK Teams (`qWDTT 1.5.1`)**: © 2026 **SpaceNeuroX** ([SpaceNeuroX/proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android))
-- **Автор форка и интеграции режима VK Teams (`v2.1.0`)**: © 2026 **Ars-hu** ([Ars-hu/focsq](https://github.com/Ars-hu/focsq))
+- **Автор форка и интеграции режима VK Teams (`v2.1.1`)**: © 2026 **Ars-hu** ([Ars-hu/focsq](https://github.com/Ars-hu/focsq))
 
 Все права на визуальное оформление, логотип, иконки и название оригинального **FOCSQ** принадлежат **luminescq**.
